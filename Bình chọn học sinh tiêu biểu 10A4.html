@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Hệ Thống Bình Chọn Trực Tuyến</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <!-- Tải Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tải Lucide Icons -->
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            200: '#c7d2fe',
+                            300: '#a5b4fc',
+                            400: '#818cf8',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            800: '#3730a3',
+                            900: '#312e81',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root { box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+        html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+        /* Tùy chỉnh thanh cuộn mượt mà */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.5);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(156, 163, 175, 0.8);
+        }
+
+        /* Hiệu ứng chọn thẻ */
+        .student-card {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .student-card:hover {
+            transform: translateY(-3px);
+        }
+        .student-card:active {
+            transform: scale(0.98);
+        }
+        
+        /* Hiệu ứng ánh kim cho huy chương */
+        .medal-gold {
+            background: linear-gradient(135deg, #fef08a 0%, #eab308 50%, #ca8a04 100%);
+        }
+        .medal-silver {
+            background: linear-gradient(135deg, #f1f5f9 0%, #94a3b8 50%, #64748b 100%);
+        }
+        .medal-bronze {
+            background: linear-gradient(135deg, #fed7aa 0%, #d97706 50%, #9a3412 100%);
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.7; }
+            50% { transform: scale(1.05); opacity: 0.3; }
+            100% { transform: scale(0.95); opacity: 0.7; }
+        }
+        .live-dot {
+            animation: pulse-ring 2s infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-300 selection:bg-indigo-500 selection:text-white">
+
+    <!-- Thanh điều hướng / Header -->
+    <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-lg border-b border-slate-200/80 dark:border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <!-- Tiêu đề có thể chỉnh sửa -->
+                <div class="flex items-center gap-3 flex-1 min-w-[240px]">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 shrink-0">
+                        <i data-lucide="vote" class="w-5 h-5"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2 group">
+                            <input 
+                                type="text" 
+                                id="pollTitleInput" 
+                                value="BÌNH CHỌN HỌC SINH TIÊU BIỂU LỚP 10A4" 
+                                aria-label="Tiêu đề cuộc bình chọn"
+                                class="font-bold text-lg sm:text-xl bg-transparent border-b border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:outline-none truncate w-full text-slate-900 dark:text-white transition-colors"
+                                title="Nhấp để sửa tiêu đề cuộc bình chọn"
+                            />
+                            <i data-lucide="pencil" class="w-4 h-4 text-slate-400 opacity-60 group-hover:opacity-100 shrink-0 pointer-events-none"></i>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            <span id="connectionStatus" class="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 live-dot"></span>
+                                Đang kết nối...
+                            </span>
+                            <span>•</span>
+                            <span id="roomCodeDisplay" class="font-mono font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">Phòng: ...</span>
+                            <span>•</span>
+                            <span id="totalVotesBadge" class="font-semibold text-indigo-600 dark:text-indigo-400">0 phiếu bầu</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Các nút chức năng nhanh -->
+                <div class="flex items-center gap-2">
+                    <button id="openShareBtn" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm shadow-emerald-500/20 transition-colors" title="Chia sẻ link và mã QR cho mọi người cùng bình chọn">
+                        <i data-lucide="share-2" class="w-4 h-4"></i>
+                        <span>Mời bình chọn</span>
+                    </button>
+                    <button id="toggleDarkBtn" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors" title="Chuyển giao diện Sáng / Tối">
+                        <i data-lucide="moon" class="w-5 h-5 dark:hidden"></i>
+                        <i data-lucide="sun" class="w-5 h-5 hidden dark:block text-amber-400"></i>
+                    </button>
+                    <button id="openSettingsBtn" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium text-sm transition-colors">
+                        <i data-lucide="settings-2" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Cài đặt</span>
+                    </button>
+                    <button id="exportResultsBtn" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-600 dark:text-indigo-300 font-medium text-sm transition-colors border border-indigo-200/60 dark:border-indigo-800/60">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Xuất kết quả</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28">
+        
+        <!-- Bảng Xếp Hạng Top 3 Nổi Bật -->
+        <section id="leaderboardSection" class="mb-8">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                    <i data-lucide="trophy" class="w-4 h-4 text-amber-500"></i>
+                    Bảng Vàng Dẫn Đầu (Top 3)
+                </h2>
+                <button id="toggleLeaderboardBtn" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
+                    Thu gọn
+                </button>
+            </div>
+            
+            <div id="top3Container" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Render Top 3 bằng JS -->
+            </div>
+        </section>
+
+        <!-- Thanh Công Cụ Tìm Kiếm, Bộ Lọc & Sắp Xếp -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-800 mb-6">
+            <div class="flex flex-col lg:flex-row gap-3 justify-between">
+                <!-- Ô tìm kiếm -->
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input 
+                        type="text" 
+                        id="searchInput" 
+                        placeholder="Tìm tên học sinh (VD: Gia Bao, Ngoc Han, Kim Xuyen...)" 
+                        class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all"
+                    />
+                    <button id="clearSearchBtn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Bộ lọc & Sắp xếp -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Nhóm nút lọc -->
+                    <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/50 dark:border-slate-700/50">
+                        <button data-filter="all" class="filter-btn active px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm transition-all">
+                            Tất cả (42)
+                        </button>
+                        <button data-filter="selected" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">
+                            Đang chọn (<span id="selectedFilterCount">0</span>)
+                        </button>
+                        <button data-filter="voted" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">
+                            Có phiếu
+                        </button>
+                    </div>
+
+                    <!-- Nút sắp xếp -->
+                    <button id="sortToggleBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors">
+                        <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-indigo-500"></i>
+                        <span id="sortLabel">Thứ tự gốc (1-42)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Thông tin chế độ bình chọn hiện tại -->
+            <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 font-semibold" id="voteModeBadge">
+                        Chế độ: Chọn tối đa 1 người
+                    </span>
+                    <span id="voteInstructionText">Nhấp vào thẻ học sinh để chọn, sau đó bấm <strong>Gửi phiếu bầu</strong> ở thanh dưới cùng.</span>
+                </div>
+                <div id="userVotedStatus" class="hidden text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
+                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                    <span>Bạn đã gửi phiếu bầu trong phiên này</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Lưới Danh Sách Học Sinh -->
+        <section>
+            <div id="studentsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                <!-- Các thẻ học sinh sẽ được tạo tự động tại đây -->
+            </div>
+
+            <!-- Thông báo khi không tìm thấy kết quả -->
+            <div id="emptyState" class="hidden py-16 text-center bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700">
+                <div class="w-14 h-14 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-3 text-slate-400">
+                    <i data-lucide="user-x" class="w-7 h-7"></i>
+                </div>
+                <h3 class="font-semibold text-base text-slate-800 dark:text-slate-200">Không tìm thấy học sinh phù hợp</h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Thử thay đổi từ khóa tìm kiếm hoặc chuyển sang bộ lọc "Tất cả".</p>
+                <button id="resetFilterBtn" class="mt-4 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors">
+                    Xem toàn bộ danh sách
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Thanh Action Nổi Phía Dưới (Gửi Phiếu Bầu) -->
+    <div id="floatingVoteBar" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-2xl transition-all duration-300">
+        <div class="bg-slate-900/95 dark:bg-slate-800/95 backdrop-blur-md text-white px-4 py-3 sm:px-6 sm:py-3.5 rounded-2xl shadow-2xl border border-slate-700/80 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300 font-bold text-sm shrink-0" id="selectedCountCircle">
+                    0
+                </div>
+                <div class="min-w-0">
+                    <p class="text-sm font-semibold truncate" id="selectedSummaryTitle">Chưa chọn ứng cử viên nào</p>
+                    <p class="text-xs text-slate-400 truncate" id="selectedSummaryNames">Nhấp vào thẻ học sinh để lựa chọn</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2 shrink-0">
+                <button id="clearSelectionBtn" class="hidden px-3 py-2 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-700/70 transition-colors">
+                    Bỏ chọn
+                </button>
+                <button id="submitVoteBtn" disabled class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 transition-all">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                    <span>Gửi phiếu bầu</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Cài Đặt & Quản Lý -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+                <h3 class="font-bold text-lg flex items-center gap-2">
+                    <i data-lucide="sliders" class="w-5 h-5 text-indigo-500"></i>
+                    Cài đặt & Quản lý Bình chọn
+                </h3>
+                <button id="closeSettingsBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="py-5 space-y-5">
+                <!-- Số lượng chọn tối đa -->
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Số lượng học sinh được chọn mỗi lượt</label>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button type="button" data-max="1" class="max-select-btn py-2 px-3 rounded-xl border text-sm font-semibold transition-all">1 người</button>
+                        <button type="button" data-max="3" class="max-select-btn py-2 px-3 rounded-xl border text-sm font-semibold transition-all">3 người</button>
+                        <button type="button" data-max="5" class="max-select-btn py-2 px-3 rounded-xl border text-sm font-semibold transition-all">5 người</button>
+                        <button type="button" data-max="99" class="max-select-btn py-2 px-3 rounded-xl border text-sm font-semibold transition-all">Không giới hạn</button>
+                    </div>
+                </div>
+
+                <!-- Chế độ bấm bình chọn -->
+                <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
+                    <div>
+                        <p class="text-sm font-semibold">Bình chọn nhanh 1 chạm</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Cộng trực tiếp 1 phiếu ngay khi nhấp vào thẻ</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="instantVoteToggle" class="sr-only peer">
+                        <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                    </label>
+                </div>
+
+                <!-- Chống bình chọn trùng lặp trên mỗi thiết bị -->
+                <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
+                    <div>
+                        <p class="text-sm font-semibold">Giới hạn 1 lần bầu / thiết bị</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Tắt để cho phép một thiết bị bầu nhiều lần</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="singleVotePerDeviceToggle" class="sr-only peer" checked>
+                        <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                    </label>
+                </div>
+
+                <!-- Khu vực nguy hiểm: Đặt lại phiếu bầu -->
+                <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-rose-500 mb-2">Quản trị dữ liệu</p>
+                    <button id="triggerResetConfirmBtn" class="w-full py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 font-semibold text-sm flex items-center justify-center gap-2 transition-colors">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        Đặt lại toàn bộ phiếu bầu về 0
+                    </button>
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                <button id="saveSettingsDoneBtn" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition-colors">
+                    Hoàn tất
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Xác Nhận Reset -->
+    <div id="confirmResetModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div class="w-12 h-12 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-4">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-bold text-lg text-slate-900 dark:text-white">Xác nhận đặt lại phiếu bầu?</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-2">
+                Hành động này sẽ đưa số phiếu của tất cả 42 học sinh về <strong>0</strong>. Dữ liệu đã xóa không thể khôi phục.
+            </p>
+            <div class="mt-6 flex items-center justify-end gap-2.5">
+                <button id="cancelResetBtn" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium text-sm transition-colors">
+                    Hủy bỏ
+                </button>
+                <button id="confirmResetBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-md shadow-rose-500/20 transition-colors">
+                    Đồng ý đặt lại
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Xuất Kết Quả -->
+    <div id="exportModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <h3 class="font-bold text-lg flex items-center gap-2">
+                    <i data-lucide="file-spreadsheet" class="w-5 h-5 text-emerald-500"></i>
+                    Xuất Kết Quả Bình Chọn
+                </h3>
+                <button id="closeExportBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div class="py-4">
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Xem trước bảng tổng hợp kết quả (sắp xếp theo số phiếu giảm dần):</p>
+                <textarea id="exportPreviewText" readonly rows="10" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs focus:outline-none"></textarea>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+                <button id="copyResultBtn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold text-sm transition-colors">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                    <span>Sao chép văn bản</span>
+                </button>
+                <button id="downloadCsvBtn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-md shadow-emerald-500/20 transition-colors">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>Tải file CSV (Excel)</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Chia Sẻ Link & Mã QR -->
+    <div id="shareModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <h3 class="font-bold text-lg flex items-center gap-2">
+                    <i data-lucide="qr-code" class="w-5 h-5 text-emerald-500"></i>
+                    Mời Mọi Người Bình Chọn
+                </h3>
+                <button id="closeShareBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div class="py-4 space-y-4">
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                    Gửi đường link hoặc mã QR bên dưới cho cả lớp. Mọi người trên điện thoại hay máy tính khác đều có thể mở và bình chọn trực tiếp ngay lập tức!
+                </p>
+
+                <!-- Mã QR -->
+                <div class="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-slate-200 shadow-inner">
+                    <img id="qrCodeImg" src="" alt="Mã QR Bình Chọn" class="w-44 h-44 object-contain" />
+                    <span id="shareRoomBadge" class="mt-2 text-xs font-mono font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md"></span>
+                </div>
+
+                <!-- Link mời -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Đường dẫn phòng bình chọn:</label>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="shareLinkInput" readonly class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono text-slate-700 dark:text-slate-300 focus:outline-none" />
+                        <button id="copyShareLinkBtn" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shrink-0 flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>Sao chép</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tạo phòng mới -->
+                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <span class="text-xs text-slate-500">Muốn mở cuộc bình chọn riêng mới?</span>
+                    <button id="createNewRoomBtn" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1">
+                        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                        Tạo phòng mới
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Thông báo Toast -->
+    <div id="toastContainer" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Firebase & Logic Ứng Dụng -->
+    <script type="module">
+
+        // Danh sách 42 học sinh theo đúng thứ tự từ ảnh
+        const STUDENT_NAMES = [
+            "Lê Gia Bảo",
+            "Thạch Lê Ngọc Bích",
+            "Nguyễn Bảo Châu",
+            "Đặng Thị Kim Cương",
+            "Đào Thị Kiều Duyên",
+            "Nguyễn Thị Duyên",
+            "Lê Thị Trúc Đào",
+            "Lâm Ngô Quốc Hào",
+            "Lê Thị Ngọc Hân",
+            "Nguyễn Thị Ngọc Hân",
+            "Trần Huỳnh Bảo Hân",
+            "Mang Quốc Huy",
+            "Phan Tấn Khang",
+            "Lê Anh Kiệt",
+            "Huỳnh Thị Ngọc Lam",
+            "Nguyễn Võ Bảo Lâm",
+            "Trần Gia Linh",
+            "Thái Hoàng Long",
+            "Lê Thị Kiều My",
+            "Nguyễn Quốc Nghĩa",
+            "Lê Hồng Ngọc",
+            "Nguyễn Thị Bích Ngọc",
+            "Bùi Thảo Như",
+            "Nguyễn Thị Phụng",
+            "Võ Minh Thái",
+            "Trần Phương Thảo",
+            "Phạm Huỳnh Ngọc Thi",
+            "Nguyễn Phú Thịnh",
+            "Bùi Thị Ngọc Tho",
+            "Nguyễn Đặng Anh Thư",
+            "Trần Ngô Thanh Tiên",
+            "Thái Ngọc Trân",
+            "Nguyễn Minh Triết",
+            "Đặng Thị Thanh Trúc",
+            "Huỳnh Lê Mộng Tuyền",
+            "Nguyễn Gia Tường",
+            "Nguyễn Thị Nhã Uyên",
+            "Võ Thị Thu Vân",
+            "Nguyễn Thế Vinh",
+            "Nguyễn Thảo Vy",
+            "Nguyễn Thị Tường Vy",
+            "Lê Thị Kim Xuyến"
+        ];
+
+        // Bảng màu Avatar sinh động
+        const AVATAR_COLORS = [
+            "from-blue-500 to-indigo-600",
+            "from-purple-500 to-pink-600",
+            "from-emerald-500 to-teal-600",
+            "from-orange-500 to-amber-600",
+            "from-cyan-500 to-blue-600",
+            "from-rose-500 to-red-600",
+            "from-violet-500 to-purple-600",
+            "from-fuchsia-500 to-pink-600"
+        ];
+
+        // Trạng thái ứng dụng
+        const state = {
+            title: "BÌNH CHỌN HỌC SINH TIÊU BIỂU LỚP 10A4",
+            votes: {}, // { "s_0": 5, "s_1": 2, ... }
+            voters: [], // Danh sách uid đã bình chọn trong phòng này
+            selectedIds: new Set(),
+            maxSelections: 1,
+            instantVote: false,
+            singleVotePerDevice: true,
+            searchQuery: "",
+            filterMode: "all", // "all" | "selected" | "voted"
+            sortByVotes: false,
+            leaderboardCollapsed: false,
+            user: null,
+            roomId: "10a4-binh-chon",
+            isOfflineFallback: false,
+            isAdmin: false,
+            canWrite: true
+        };
+
+        // Kiểm tra môi trường http/https để tránh SecurityError trong blob: iframe
+        function isStandardHttpOrigin() {
+            return window.location.protocol === 'http:' || window.location.protocol === 'https:';
+        }
+
+        // Cập nhật phần #phòng trên URL một cách an toàn
+        function safelyUpdateUrlRoom(roomSlug) {
+            if (!isStandardHttpOrigin()) return;
+            try {
+                window.history.replaceState({}, '', '#' + roomSlug);
+            } catch (e) {
+                console.warn("Bỏ qua cập nhật URL trong môi trường nhúng:", e.message);
+            }
+        }
+
+        // Lấy đường dẫn chia sẻ hiện tại kèm #mã-phòng
+        function getShareableRoomUrl() {
+            try {
+                const base = window.location.href.split('#')[0];
+                return base + '#' + state.roomId;
+            } catch (e) {
+                return '';
+            }
+        }
+
+        // Vẽ mã QR (không cần tải ảnh từ ngoài)
+        function setQr(url) {
+            try {
+                const qr = qrcode(0, 'M');
+                qr.addData(url || ' ');
+                qr.make();
+                document.getElementById('qrCodeImg').src = qr.createDataURL(6, 2);
+            } catch (e) {}
+        }
+
+        // Lấy mã phòng từ #hash của URL
+        function initRoomId() {
+            let room = null;
+            try {
+                room = (window.location.hash || '').replace(/^#/, '');
+            } catch (e) {}
+
+            if (!room || !room.trim()) {
+                room = '10a4-binh-chon';
+                safelyUpdateUrlRoom(room);
+            }
+            state.roomId = room.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-').slice(0, 60) || '10a4-binh-chon';
+            document.getElementById('roomCodeDisplay').textContent = `Phòng: ${state.roomId}`;
+            document.getElementById('pollTitleInput').value = state.title;
+        }
+
+        // Khởi tạo giá trị mặc định cho votes
+        STUDENT_NAMES.forEach((_, idx) => {
+            state.votes[`s_${idx}`] = 0;
+        });
+
+        // ===== Chế độ trực tuyến: dùng kho dữ liệu dùng chung của Artifact (db) =====
+        // polls/{phòng}        : tiêu đề + cài đặt (chỉ người chỉnh sửa/chủ sở hữu ghi)
+        // ballots/{uid}        : phiếu của từng người, dạng { rooms: { [phòng]: { s_0: 1, ... } } }
+        let dbRef = null;
+        let unsubPoll = null;
+        let unsubBallots = null;
+        let ballotsDocs = [];
+        let writeChain = Promise.resolve();
+        let loadingTimer = null;
+
+        function setConnectionStatus(kind) {
+            const el = document.getElementById('connectionStatus');
+            if (kind === 'online') {
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 live-dot"></span> Trực tuyến (Đa thiết bị)`;
+            } else if (kind === 'readonly') {
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-500"></span> Trực tuyến (chỉ xem)`;
+            } else if (kind === 'loading') {
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-400"></span> Đang kết nối...`;
+            } else {
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> Chế độ cục bộ`;
+            }
+        }
+
+        function goLocalMode(reason) {
+            console.warn("Chuyển sang chế độ cục bộ:", reason);
+            dbRef = null;
+            state.isOfflineFallback = true;
+            state.user = null;
+            state.isAdmin = true;
+            document.getElementById('openSettingsBtn').classList.remove('hidden');
+            setConnectionStatus('local');
+            renderAll();
+        }
+
+        async function initOnline() {
+            initRoomId();
+            setConnectionStatus('loading');
+            try {
+                if (!window.claude || typeof window.claude.use !== 'function') {
+                    throw new Error("Không có môi trường Artifact");
+                }
+                const [dbNs, userNs] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+                if (!dbNs) throw new Error("Kho dữ liệu dùng chung chưa sẵn sàng");
+                dbRef = dbNs;
+
+                let uid = null;
+                if (userNs) {
+                    try { uid = await userNs.id(); } catch (e) {}
+                    try { state.isAdmin = !!(await userNs.canEdit()); } catch (e) { state.isAdmin = false; }
+                    try {
+                        const cw = await userNs.can('data.write');
+                        state.canWrite = cw !== false;
+                    } catch (e) { state.canWrite = true; }
+                }
+                if (uid && /^[A-Za-z0-9_\-.~:@+]{1,200}$/.test(uid)) {
+                    state.user = { uid };
+                } else {
+                    state.user = null;
+                    state.canWrite = false;
+                }
+                document.getElementById('openSettingsBtn').classList.toggle('hidden', !state.isAdmin);
+                setConnectionStatus(state.user && state.canWrite ? 'online' : 'readonly');
+                subscribeRoom();
+            } catch (err) {
+                goLocalMode(err && err.message);
+            }
+        }
+
+        function subscribeRoom() {
+            if (!dbRef) return;
+            if (unsubPoll) { unsubPoll(); unsubPoll = null; }
+            if (unsubBallots) { unsubBallots(); unsubBallots = null; }
+            clearTimeout(loadingTimer);
+            ballotsDocs = [];
+            recomputeFromBallots();
+
+            // Quá 10 giây chưa có phản hồi thì báo người dùng
+            loadingTimer = setTimeout(() => {
+                showToast("Chưa kết nối được máy chủ, dữ liệu hiển thị có thể chưa mới nhất.", "error");
+            }, 10000);
+            const clearLoading = (snap) => {
+                if (snap && snap.metadata && snap.metadata.fromCache) return;
+                clearTimeout(loadingTimer);
+            };
+
+            const pollRef = dbRef.doc('polls/' + state.roomId);
+            unsubPoll = pollRef.onSnapshot((snap) => {
+                clearLoading(snap);
+                if (!snap.exists) return;
+                const data = snap.data() || {};
+                if (typeof data.title === 'string' && data.title && document.activeElement !== document.getElementById('pollTitleInput')) {
+                    state.title = data.title;
+                    document.getElementById('pollTitleInput').value = data.title;
+                }
+                if (typeof data.maxSelections === 'number') state.maxSelections = data.maxSelections;
+                if (typeof data.instantVote === 'boolean') state.instantVote = data.instantVote;
+                if (typeof data.singleVotePerDevice === 'boolean') state.singleVotePerDevice = data.singleVotePerDevice;
+                updateSettingsUI();
+                renderAll();
+            }, (error) => {
+                console.error("Lỗi lắng nghe cài đặt phòng:", error);
+                clearTimeout(loadingTimer);
+                showToast("Mất kết nối đồng bộ, đang hiển thị dữ liệu hiện tại.", "error");
+            });
+
+            unsubBallots = dbRef.collection('ballots').onSnapshot((snap) => {
+                clearLoading(snap);
+                ballotsDocs = snap.docs;
+                recomputeFromBallots();
+            }, (error) => {
+                console.error("Lỗi lắng nghe phiếu bầu:", error);
+                clearTimeout(loadingTimer);
+                showToast("Mất kết nối đồng bộ, đang hiển thị dữ liệu hiện tại.", "error");
+            });
+        }
+
+        // Tính lại số phiếu của phòng hiện tại từ tất cả phiếu của mọi người
+        function recomputeFromBallots() {
+            const votes = {};
+            STUDENT_NAMES.forEach((_, idx) => { votes[`s_${idx}`] = 0; });
+            const voters = [];
+            ballotsDocs.forEach((d) => {
+                const data = d.data() || {};
+                const r = data.rooms && data.rooms[state.roomId];
+                if (!r || typeof r !== 'object') return;
+                let any = false;
+                Object.keys(r).forEach((k) => {
+                    if (k in votes && typeof r[k] === 'number' && r[k] > 0) {
+                        votes[k] += r[k];
+                        any = true;
+                    }
+                });
+                if (any) voters.push(d.id);
+            });
+            state.votes = votes;
+            state.voters = voters;
+            const hasVoted = !!(state.user && voters.includes(state.user.uid));
+            document.getElementById('userVotedStatus').classList.toggle('hidden', !hasVoted);
+            renderAll();
+        }
+
+        // Ghi phiếu của chính mình (mỗi người chỉ ghi vào tài liệu của mình, nên cộng dồn an toàn)
+        function writeMyBallot(addVotes) {
+            const uid = state.user.uid;
+            const room = state.roomId;
+            writeChain = writeChain.catch(() => {}).then(async () => {
+                const cur = ballotsDocs.find((d) => d.id === uid);
+                const base = cur ? JSON.parse(JSON.stringify(cur.data() || {})) : {};
+                base.rooms = (base.rooms && typeof base.rooms === 'object') ? base.rooms : {};
+                const r = (base.rooms[room] && typeof base.rooms[room] === 'object') ? base.rooms[room] : {};
+                Object.keys(addVotes).forEach((k) => { r[k] = (r[k] || 0) + addVotes[k]; });
+                base.rooms[room] = r;
+                base.updatedAt = Date.now();
+                await dbRef.doc('ballots/' + uid).set(base);
+            });
+            return writeChain;
+        }
+
+        // Lưu cài đặt phòng (chỉ người chỉnh sửa/chủ sở hữu)
+        let settingsTimer = null;
+        function saveSettings() {
+            if (!dbRef || !state.isAdmin) return;
+            clearTimeout(settingsTimer);
+            settingsTimer = setTimeout(async () => {
+                try {
+                    await dbRef.doc('polls/' + state.roomId).set({
+                        title: state.title,
+                        maxSelections: state.maxSelections,
+                        instantVote: state.instantVote,
+                        singleVotePerDevice: state.singleVotePerDevice,
+                        updatedAt: Date.now()
+                    });
+                } catch (e) {
+                    console.error("Lỗi lưu cài đặt:", e);
+                    showToast("Không lưu được cài đặt lên hệ thống.", "error");
+                }
+            }, 400);
+        }
+
+        // Kiểm tra thiết bị hiện tại có bị khóa bình chọn trùng lặp không
+        function isDeviceLockedOut() {
+            if (!state.singleVotePerDevice) return false;
+            if (!state.user) return false;
+            return state.voters.includes(state.user.uid);
+        }
+
+        // Ở chế độ trực tuyến, kiểm tra người dùng có quyền gửi phiếu không
+        function ensureCanVoteOnline() {
+            if (!dbRef) return true;
+            if (!state.user || !state.canWrite) {
+                showToast("Bạn cần được cấp quyền Contributor (người đóng góp) để bình chọn.", "error");
+                return false;
+            }
+            return true;
+        }
+
+        // Hàm chuyển tiếng Việt có dấu sang không dấu để tìm kiếm thông minh
+        function removeVietnameseTones(str) {
+            return str
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .replace(/đ/g, "d")
+                .replace(/Đ/g, "D")
+                .toLowerCase()
+                .trim();
+        }
+
+        // Lấy 2 chữ cái đầu của tên (Tên + Họ)
+        function getInitials(fullName) {
+            const parts = fullName.trim().split(/\s+/);
+            if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+            const firstInitial = parts[0][0];
+            const lastInitial = parts[parts.length - 1][0];
+            return (firstInitial + lastInitial).toUpperCase();
+        }
+
+        // Hiển thị thông báo Toast
+        function showToast(message, type = "success") {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const bgClass = type === "error" 
+                ? "bg-rose-600 text-white" 
+                : type === "info" 
+                    ? "bg-slate-800 text-white" 
+                    : "bg-emerald-600 text-white";
+            
+            const iconName = type === "error" ? "alert-circle" : type === "info" ? "info" : "check-circle-2";
+
+            toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium pointer-events-auto transform transition-all duration-300 translate-x-full opacity-0`;
+            toast.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+            
+            container.appendChild(toast);
+            lucide.createIcons({ root: toast });
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-full', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Xử lý bình chọn
+        async function handleCardClick(studentId) {
+            if (!ensureCanVoteOnline()) return;
+            if (isDeviceLockedOut()) {
+                showToast("Thiết bị của bạn đã gửi phiếu bầu cho phòng này rồi!", "info");
+                return;
+            }
+
+            if (state.instantVote) {
+                // Chế độ 1 chạm: cộng trực tiếp 1 phiếu
+                const idx = parseInt(studentId.split('_')[1], 10);
+                if (dbRef) {
+                    showToast(`Đã bình chọn +1 phiếu cho ${STUDENT_NAMES[idx]}!`);
+                    try {
+                        await writeMyBallot({ [studentId]: 1 });
+                    } catch (e) {
+                        console.error("Lỗi cập nhật phiếu:", e);
+                        showToast("Có lỗi khi đồng bộ phiếu bầu.", "error");
+                    }
+                    return;
+                }
+                state.votes[studentId] = (state.votes[studentId] || 0) + 1;
+                renderAll();
+                showToast(`Đã bình chọn +1 phiếu cho ${STUDENT_NAMES[idx]}!`);
+                return;
+            }
+
+            // Chế độ chọn rồi bấm gửi
+            if (state.selectedIds.has(studentId)) {
+                state.selectedIds.delete(studentId);
+            } else {
+                if (state.maxSelections === 1) {
+                    state.selectedIds.clear();
+                    state.selectedIds.add(studentId);
+                } else if (state.selectedIds.size >= state.maxSelections) {
+                    showToast(`Bạn chỉ được chọn tối đa ${state.maxSelections} học sinh!`, "error");
+                    return;
+                } else {
+                    state.selectedIds.add(studentId);
+                }
+            }
+            renderAll();
+        }
+
+        // Gửi phiếu bầu đã chọn
+        async function submitVotes() {
+            if (state.selectedIds.size === 0) return;
+            if (!ensureCanVoteOnline()) return;
+            if (isDeviceLockedOut()) {
+                showToast("Thiết bị của bạn đã hoàn thành bình chọn trước đó!", "info");
+                return;
+            }
+
+            const chosenList = Array.from(state.selectedIds);
+            const count = chosenList.length;
+            state.selectedIds.clear();
+
+            if (dbRef) {
+                const addVotes = {};
+                chosenList.forEach((id) => { addVotes[id] = 1; });
+                document.getElementById('userVotedStatus').classList.remove('hidden');
+                renderAll();
+                showToast(`Đã gửi thành công ${count} phiếu bầu lên hệ thống!`);
+                try {
+                    await writeMyBallot(addVotes);
+                } catch (e) {
+                    console.error("Lỗi gửi phiếu lên server:", e);
+                    showToast("Có lỗi khi đồng bộ phiếu bầu.", "error");
+                }
+                return;
+            }
+
+            chosenList.forEach((id) => {
+                state.votes[id] = (state.votes[id] || 0) + 1;
+            });
+            document.getElementById('userVotedStatus').classList.remove('hidden');
+            renderAll();
+            showToast(`Đã gửi thành công ${count} phiếu bầu!`);
+        }
+
+        // Đặt lại toàn bộ phiếu bầu của phòng hiện tại
+        async function resetAllVotes() {
+            if (dbRef) {
+                if (!state.isAdmin) {
+                    showToast("Chỉ người chỉnh sửa mới được đặt lại phiếu bầu.", "error");
+                    return;
+                }
+                state.selectedIds.clear();
+                try {
+                    const room = state.roomId;
+                    for (const d of ballotsDocs) {
+                        const data = d.data() || {};
+                        if (data.rooms && data.rooms[room]) {
+                            const copy = JSON.parse(JSON.stringify(data));
+                            delete copy.rooms[room];
+                            copy.updatedAt = Date.now();
+                            await dbRef.doc('ballots/' + d.id).set(copy);
+                        }
+                    }
+                    showToast("Đã đặt lại toàn bộ phiếu bầu và danh sách người bầu về 0!", "info");
+                } catch (e) {
+                    console.error("Lỗi reset phiếu:", e);
+                    showToast("Không đặt lại được phiếu bầu.", "error");
+                }
+                return;
+            }
+            STUDENT_NAMES.forEach((_, idx) => { state.votes[`s_${idx}`] = 0; });
+            state.voters = [];
+            state.selectedIds.clear();
+            document.getElementById('userVotedStatus').classList.add('hidden');
+            renderAll();
+            showToast("Đã đặt lại toàn bộ phiếu bầu và danh sách người bầu về 0!", "info");
+        }
+
+        // Render Bảng Vàng Top 3
+        function renderTop3(totalVotes) {
+            const container = document.getElementById('top3Container');
+            const studentsWithVotes = STUDENT_NAMES.map((name, idx) => ({
+                id: `s_${idx}`,
+                index: idx + 1,
+                name,
+                votes: state.votes[`s_${idx}`] || 0
+            }));
+
+            // Sắp xếp theo số phiếu giảm dần
+            const sorted = [...studentsWithVotes].sort((a, b) => b.votes - a.votes || a.index - b.index);
+            const top3 = sorted.slice(0, 3);
+
+            const medals = [
+                { rank: 1, label: "Hạng Nhất", badgeClass: "medal-gold text-amber-950", ringClass: "border-amber-400/70 dark:border-amber-500/50 bg-gradient-to-br from-amber-50/80 to-white dark:from-amber-950/20 dark:to-slate-900" },
+                { rank: 2, label: "Hạng Nhì", badgeClass: "medal-silver text-slate-900", ringClass: "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900" },
+                { rank: 3, label: "Hạng Ba", badgeClass: "medal-bronze text-orange-50", ringClass: "border-orange-300/70 dark:border-orange-800/50 bg-white dark:bg-slate-900" }
+            ];
+
+            container.innerHTML = top3.map((student, i) => {
+                const medal = medals[i];
+                const percent = totalVotes > 0 ? ((student.votes / totalVotes) * 100).toFixed(1) : "0.0";
+                const hasVotes = student.votes > 0;
+
+                return `
+                    <div class="rounded-2xl p-4 border ${medal.ringClass} shadow-sm flex items-center gap-3.5 transition-all">
+                        <div class="w-11 h-11 rounded-xl ${medal.badgeClass} flex flex-col items-center justify-center font-extrabold shadow-sm shrink-0">
+                            <span class="text-xs leading-none">#${medal.rank}</span>
+                            <i data-lucide="award" class="w-4 h-4 mt-0.5"></i>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${medal.label} • STT ${student.index}</span>
+                                <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">${hasVotes ? `${student.votes} phiếu (${percent}%)` : 'Chưa có phiếu'}</span>
+                            </div>
+                            <p class="font-bold text-base text-slate-900 dark:text-white truncate mt-0.5">
+                                ${hasVotes ? student.name : 'Đang chờ bình chọn...'}
+                            </p>
+                            <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mt-2">
+                                <div class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-500" style="width: ${hasVotes ? percent : 0}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Render Lưới Học Sinh
+        function renderGrid(totalVotes) {
+            const grid = document.getElementById('studentsGrid');
+            const emptyState = document.getElementById('emptyState');
+            const normalizedSearch = removeVietnameseTones(state.searchQuery);
+
+            let list = STUDENT_NAMES.map((name, idx) => ({
+                id: `s_${idx}`,
+                index: idx + 1,
+                name,
+                normalizedName: removeVietnameseTones(name),
+                votes: state.votes[`s_${idx}`] || 0,
+                colorClass: AVATAR_COLORS[idx % AVATAR_COLORS.length]
+            }));
+
+            // Lọc theo tìm kiếm
+            if (normalizedSearch) {
+                list = list.filter(item => 
+                    item.normalizedName.includes(normalizedSearch) || 
+                    String(item.index) === normalizedSearch
+                );
+            }
+
+            // Lọc theo tab bộ lọc
+            if (state.filterMode === "selected") {
+                list = list.filter(item => state.selectedIds.has(item.id));
+            } else if (state.filterMode === "voted") {
+                list = list.filter(item => item.votes > 0);
+            }
+
+            // Sắp xếp
+            if (state.sortByVotes) {
+                list.sort((a, b) => b.votes - a.votes || a.index - b.index);
+            }
+
+            if (list.length === 0) {
+                grid.innerHTML = "";
+                grid.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            grid.classList.remove('hidden');
+            emptyState.classList.add('hidden');
+
+            grid.innerHTML = list.map(student => {
+                const isSelected = state.selectedIds.has(student.id);
+                const percent = totalVotes > 0 ? ((student.votes / totalVotes) * 100).toFixed(1) : "0.0";
+                const initials = getInitials(student.name);
+
+                const cardBorder = isSelected
+                    ? "border-indigo-500 ring-2 ring-indigo-500/30 bg-indigo-50/40 dark:bg-indigo-950/30"
+                    : "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-700";
+
+                return `
+                    <div 
+                        data-id="${student.id}"
+                        class="student-card cursor-pointer rounded-2xl p-4 border ${cardBorder} shadow-sm flex flex-col justify-between select-none relative overflow-hidden"
+                    >
+                        <div class="flex items-center gap-3">
+                            <!-- Avatar chữ cái đầu -->
+                            <div class="w-11 h-11 rounded-xl bg-gradient-to-br ${student.colorClass} text-white font-bold text-sm flex items-center justify-center shadow-sm shrink-0 relative">
+                                ${initials}
+                                <span class="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-slate-900 dark:bg-slate-700 text-white text-[10px] font-bold flex items-center justify-center border-2 border-white dark:border-slate-900">
+                                    ${student.index}
+                                </span>
+                            </div>
+
+                            <!-- Tên học sinh -->
+                            <div class="min-w-0 flex-1">
+                                <h3 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate" title="${student.name}">
+                                    ${student.name}
+                                </h3>
+                                <div class="flex items-center gap-2 mt-0.5">
+                                    <span class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                                        ${student.votes} phiếu
+                                    </span>
+                                    <span class="text-xs text-slate-400">•</span>
+                                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+                                        ${percent}%
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Chỉ báo chọn / Nút cộng nhanh -->
+                            <div class="shrink-0">
+                                ${state.instantVote ? `
+                                    <span class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-xs border border-indigo-200 dark:border-indigo-800">
+                                        +1
+                                    </span>
+                                ` : `
+                                    <div class="w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${isSelected ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300 dark:border-slate-600'}">
+                                        ${isSelected ? '<i data-lucide="check" class="w-3.5 h-3.5 stroke-[3]"></i>' : ''}
+                                    </div>
+                                `}
+                            </div>
+                        </div>
+
+                        <!-- Thanh tiến trình tỷ lệ phiếu -->
+                        <div class="mt-3.5">
+                            <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                <div 
+                                    class="h-full rounded-full transition-all duration-500 ${isSelected ? 'bg-indigo-600' : 'bg-gradient-to-r from-indigo-500 to-purple-500'}" 
+                                    style="width: ${percent}%"
+                                ></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Gắn sự kiện click cho các thẻ
+            grid.querySelectorAll('.student-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    handleCardClick(card.dataset.id);
+                });
+            });
+        }
+
+        // Cập nhật thanh Action dưới cùng
+        function updateFloatingBar() {
+            const bar = document.getElementById('floatingVoteBar');
+            if (state.instantVote) {
+                bar.classList.add('translate-y-28', 'opacity-0', 'pointer-events-none');
+                return;
+            }
+            bar.classList.remove('translate-y-28', 'opacity-0', 'pointer-events-none');
+
+            const count = state.selectedIds.size;
+            const circle = document.getElementById('selectedCountCircle');
+            const title = document.getElementById('selectedSummaryTitle');
+            const namesEl = document.getElementById('selectedSummaryNames');
+            const submitBtn = document.getElementById('submitVoteBtn');
+            const clearBtn = document.getElementById('clearSelectionBtn');
+
+            circle.textContent = count;
+            document.getElementById('selectedFilterCount').textContent = count;
+
+            if (isDeviceLockedOut()) {
+                title.textContent = "Bạn đã gửi phiếu bầu thành công";
+                namesEl.textContent = "Kết quả đang được cập nhật trực tiếp từ tất cả thiết bị";
+                submitBtn.disabled = true;
+                clearBtn.classList.add('hidden');
+                return;
+            }
+
+            if (count === 0) {
+                title.textContent = "Chưa chọn học sinh nào";
+                namesEl.textContent = state.maxSelections === 1 
+                    ? "Nhấp vào 1 thẻ học sinh để chọn" 
+                    : `Có thể chọn tối đa ${state.maxSelections === 99 ? 'không giới hạn' : state.maxSelections} học sinh`;
+                submitBtn.disabled = true;
+                clearBtn.classList.add('hidden');
+            } else {
+                const selectedNames = Array.from(state.selectedIds).map(id => {
+                    const idx = parseInt(id.split('_')[1], 10);
+                    return STUDENT_NAMES[idx];
+                });
+                title.textContent = `Đã chọn ${count} học sinh`;
+                namesEl.textContent = selectedNames.join(", ");
+                submitBtn.disabled = false;
+                clearBtn.classList.remove('hidden');
+            }
+        }
+
+        // Cập nhật giao diện cài đặt
+        function updateSettingsUI() {
+            const modeBadge = document.getElementById('voteModeBadge');
+            const instruction = document.getElementById('voteInstructionText');
+            const instantToggle = document.getElementById('instantVoteToggle');
+            const singleDeviceToggle = document.getElementById('singleVotePerDeviceToggle');
+
+            instantToggle.checked = state.instantVote;
+            singleDeviceToggle.checked = state.singleVotePerDevice;
+
+            if (isDeviceLockedOut()) {
+                modeBadge.textContent = "Trạng thái: Đã hoàn tất bình chọn";
+                instruction.innerHTML = "Thiết bị này đã gửi phiếu. Bấm <strong>Mời bình chọn</strong> để gửi link cho bạn bè cùng tham gia!";
+            } else if (state.instantVote) {
+                modeBadge.textContent = "Chế độ: Bình chọn nhanh 1 chạm";
+                instruction.innerHTML = "Nhấp trực tiếp vào thẻ học sinh để cộng ngay <strong>+1 phiếu</strong>.";
+            } else {
+                const maxLabel = state.maxSelections === 99 ? "Không giới hạn" : `Tối đa ${state.maxSelections} người`;
+                modeBadge.textContent = `Chế độ: Chọn ${maxLabel}`;
+                instruction.innerHTML = "Nhấp vào thẻ học sinh để chọn, sau đó bấm <strong>Gửi phiếu bầu</strong> ở thanh dưới cùng.";
+            }
+
+            document.querySelectorAll('.max-select-btn').forEach(btn => {
+                const val = parseInt(btn.dataset.max, 10);
+                if (val === state.maxSelections) {
+                    btn.className = "max-select-btn py-2 px-3 rounded-xl border border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 text-xs sm:text-sm font-bold transition-all";
+                } else {
+                    btn.className = "max-select-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-medium transition-all";
+                }
+            });
+        }
+
+        // Render toàn bộ giao diện
+        function renderAll() {
+            const totalVotes = Object.values(state.votes).reduce((sum, v) => sum + v, 0);
+            document.getElementById('totalVotesBadge').textContent = `${totalVotes} phiếu bầu`;
+
+            renderTop3(totalVotes);
+            renderGrid(totalVotes);
+            updateFloatingBar();
+            lucide.createIcons();
+        }
+
+        // Tạo dữ liệu xuất kết quả
+        function generateExportData() {
+            const totalVotes = Object.values(state.votes).reduce((sum, v) => sum + v, 0);
+            const sorted = STUDENT_NAMES.map((name, idx) => ({
+                stt: idx + 1,
+                name,
+                votes: state.votes[`s_${idx}`] || 0
+            })).sort((a, b) => b.votes - a.votes || a.stt - b.stt);
+
+            let textReport = `KẾT QUẢ: ${state.title.toUpperCase()}\n`;
+            textReport += `Tổng số phiếu bầu: ${totalVotes}\n`;
+            textReport += `--------------------------------------------------\n`;
+            sorted.forEach((item, rankIdx) => {
+                const pct = totalVotes > 0 ? ((item.votes / totalVotes) * 100).toFixed(1) : "0.0";
+                textReport += `#${rankIdx + 1}. ${item.name} (STT ${item.stt}): ${item.votes} phiếu (${pct}%)\n`;
+            });
+
+            let csvContent = "\uFEFFHạng,STT,Họ và Tên Học Sinh,Số Phiếu,Tỷ Lệ (%)\n";
+            sorted.forEach((item, rankIdx) => {
+                const pct = totalVotes > 0 ? ((item.votes / totalVotes) * 100).toFixed(1) : "0.0";
+                csvContent += `${rankIdx + 1},${item.stt},"${item.name}",${item.votes},${pct}%\n`;
+            });
+
+            return { textReport, csvContent };
+        }
+
+        // Gắn các sự kiện tương tác UI
+        function bindEvents() {
+            // Chỉnh sửa tiêu đề
+            const titleInput = document.getElementById('pollTitleInput');
+            let titleTimeout = null;
+            titleInput.addEventListener('input', (e) => {
+                state.title = e.target.value;
+                clearTimeout(titleTimeout);
+                titleTimeout = setTimeout(async () => {
+                    saveSettings();
+                }, 600);
+            });
+
+            // Dark mode
+            document.getElementById('toggleDarkBtn').addEventListener('click', () => {
+                document.documentElement.classList.toggle('dark');
+            });
+
+            // Thu gọn / Mở rộng Bảng vàng Top 3
+            document.getElementById('toggleLeaderboardBtn').addEventListener('click', (e) => {
+                state.leaderboardCollapsed = !state.leaderboardCollapsed;
+                const container = document.getElementById('top3Container');
+                if (state.leaderboardCollapsed) {
+                    container.classList.add('hidden');
+                    e.target.textContent = "Mở rộng";
+                } else {
+                    container.classList.remove('hidden');
+                    e.target.textContent = "Thu gọn";
+                }
+            });
+
+            // Tìm kiếm
+            const searchInput = document.getElementById('searchInput');
+            const clearSearchBtn = document.getElementById('clearSearchBtn');
+            searchInput.addEventListener('input', (e) => {
+                state.searchQuery = e.target.value;
+                clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+                renderAll();
+            });
+            clearSearchBtn.addEventListener('click', () => {
+                state.searchQuery = "";
+                searchInput.value = "";
+                clearSearchBtn.classList.add('hidden');
+                renderAll();
+            });
+
+            // Bộ lọc
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.filterMode = btn.dataset.filter;
+                    document.querySelectorAll('.filter-btn').forEach(b => {
+                        b.className = "filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all";
+                    });
+                    btn.className = "filter-btn active px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm transition-all";
+                    renderAll();
+                });
+            });
+
+            document.getElementById('resetFilterBtn').addEventListener('click', () => {
+                state.searchQuery = "";
+                searchInput.value = "";
+                clearSearchBtn.classList.add('hidden');
+                state.filterMode = "all";
+                document.querySelector('.filter-btn[data-filter="all"]').click();
+            });
+
+            // Sắp xếp
+            document.getElementById('sortToggleBtn').addEventListener('click', () => {
+                state.sortByVotes = !state.sortByVotes;
+                document.getElementById('sortLabel').textContent = state.sortByVotes 
+                    ? "Phiếu cao → thấp" 
+                    : "Thứ tự gốc (1-42)";
+                renderAll();
+            });
+
+            // Nút gửi phiếu & bỏ chọn
+            document.getElementById('submitVoteBtn').addEventListener('click', submitVotes);
+            document.getElementById('clearSelectionBtn').addEventListener('click', () => {
+                state.selectedIds.clear();
+                renderAll();
+            });
+
+            // Modal Cài đặt
+            const settingsModal = document.getElementById('settingsModal');
+            document.getElementById('openSettingsBtn').addEventListener('click', () => {
+                updateSettingsUI();
+                settingsModal.classList.remove('hidden');
+                settingsModal.classList.add('flex');
+            });
+            const closeSettings = () => {
+                settingsModal.classList.add('hidden');
+                settingsModal.classList.remove('flex');
+            };
+            document.getElementById('closeSettingsBtn').addEventListener('click', closeSettings);
+            document.getElementById('saveSettingsDoneBtn').addEventListener('click', closeSettings);
+
+            // Chọn số lượng tối đa
+            document.querySelectorAll('.max-select-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const maxVal = parseInt(btn.dataset.max, 10);
+                    state.maxSelections = maxVal;
+                    if (state.selectedIds.size > maxVal) {
+                        const kept = Array.from(state.selectedIds).slice(0, maxVal);
+                        state.selectedIds = new Set(kept);
+                    }
+                    updateSettingsUI();
+                    renderAll();
+                    saveSettings();
+                });
+            });
+
+            // Toggle 1 chạm
+            document.getElementById('instantVoteToggle').addEventListener('change', async (e) => {
+                state.instantVote = e.target.checked;
+                if (state.instantVote) {
+                    state.selectedIds.clear();
+                }
+                updateSettingsUI();
+                renderAll();
+                saveSettings();
+            });
+
+            // Toggle giới hạn 1 lần bầu / thiết bị
+            document.getElementById('singleVotePerDeviceToggle').addEventListener('change', async (e) => {
+                state.singleVotePerDevice = e.target.checked;
+                updateSettingsUI();
+                renderAll();
+                saveSettings();
+            });
+
+            // Modal Chia sẻ & Mã QR
+            const shareModal = document.getElementById('shareModal');
+            document.getElementById('openShareBtn').addEventListener('click', () => {
+                const shareUrl = getShareableRoomUrl();
+                document.getElementById('shareLinkInput').value = shareUrl;
+                document.getElementById('shareRoomBadge').textContent = `Mã phòng: ${state.roomId}`;
+                setQr(shareUrl);
+                shareModal.classList.remove('hidden');
+                shareModal.classList.add('flex');
+            });
+            document.getElementById('closeShareBtn').addEventListener('click', () => {
+                shareModal.classList.add('hidden');
+                shareModal.classList.remove('flex');
+            });
+            document.getElementById('copyShareLinkBtn').addEventListener('click', () => {
+                const input = document.getElementById('shareLinkInput');
+                input.select();
+                input.setSelectionRange(0, 99999);
+                try {
+                    document.execCommand('copy');
+                    showToast("Đã sao chép link mời bình chọn! Gửi ngay cho bạn bè nhé.");
+                } catch (err) {
+                    showToast("Hãy bôi đen đường link và nhấn Ctrl+C để sao chép.", "error");
+                }
+            });
+            document.getElementById('createNewRoomBtn').addEventListener('click', () => {
+                const randomId = 'lop-' + Math.random().toString(36).substring(2, 7);
+                state.roomId = randomId;
+                state.selectedIds.clear();
+                state.voters = [];
+                STUDENT_NAMES.forEach((_, idx) => {
+                    state.votes[`s_${idx}`] = 0;
+                });
+                document.getElementById('roomCodeDisplay').textContent = `Phòng: ${state.roomId}`;
+                document.getElementById('userVotedStatus').classList.add('hidden');
+                safelyUpdateUrlRoom(randomId);
+
+                const updatedShareUrl = getShareableRoomUrl();
+                document.getElementById('shareLinkInput').value = updatedShareUrl;
+                document.getElementById('shareRoomBadge').textContent = `Mã phòng: ${state.roomId}`;
+                setQr(updatedShareUrl);
+
+                if (dbRef) {
+                    subscribeRoom();
+                } else {
+                    renderAll();
+                }
+                showToast(`Đã tạo phòng bình chọn mới: ${randomId}`);
+            });
+
+            // Modal Xác nhận Reset
+            const confirmModal = document.getElementById('confirmResetModal');
+            document.getElementById('triggerResetConfirmBtn').addEventListener('click', () => {
+                closeSettings();
+                confirmModal.classList.remove('hidden');
+                confirmModal.classList.add('flex');
+            });
+            const closeConfirm = () => {
+                confirmModal.classList.add('hidden');
+                confirmModal.classList.remove('flex');
+            };
+            document.getElementById('cancelResetBtn').addEventListener('click', closeConfirm);
+            document.getElementById('confirmResetBtn').addEventListener('click', () => {
+                closeConfirm();
+                resetAllVotes();
+            });
+
+            // Modal Xuất kết quả
+            const exportModal = document.getElementById('exportModal');
+            document.getElementById('exportResultsBtn').addEventListener('click', () => {
+                const { textReport } = generateExportData();
+                document.getElementById('exportPreviewText').value = textReport;
+                exportModal.classList.remove('hidden');
+                exportModal.classList.add('flex');
+            });
+            document.getElementById('closeExportBtn').addEventListener('click', () => {
+                exportModal.classList.add('hidden');
+                exportModal.classList.remove('flex');
+            });
+
+            // Sao chép kết quả (Sử dụng execCommand tương thích iframe)
+            document.getElementById('copyResultBtn').addEventListener('click', () => {
+                const textarea = document.getElementById('exportPreviewText');
+                textarea.select();
+                textarea.setSelectionRange(0, 99999);
+                try {
+                    document.execCommand('copy');
+                    showToast("Đã sao chép bảng kết quả vào bộ nhớ tạm!");
+                } catch (err) {
+                    showToast("Không thể sao chép tự động, hãy bôi đen và nhấn Ctrl+C.", "error");
+                }
+            });
+
+            // Tải file CSV
+            document.getElementById('downloadCsvBtn').addEventListener('click', () => {
+                const { csvContent } = generateExportData();
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.setAttribute('download', `ket-qua-binh-chon-${new Date().toISOString().slice(0,10)}.csv`);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+                showToast("Đang tải xuống file CSV...");
+            });
+        }
+
+        // Khởi chạy ứng dụng
+        try {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.classList.add('dark');
+            }
+        } catch (e) {}
+        bindEvents();
+        updateSettingsUI();
+        renderAll();
+        initOnline();
+    </script>
+</body>
+</html>
